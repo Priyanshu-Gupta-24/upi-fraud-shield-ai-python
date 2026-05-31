@@ -9,14 +9,21 @@ from app.models.user import UpiVpa, User
 logger = logging.getLogger(__name__)
 
 
+_main_loop = None
+
+
+def set_main_loop(loop):
+    global _main_loop
+    _main_loop = loop
+
+
 def _run(coro):
     """Run coroutine from sync context safely."""
     try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            asyncio.ensure_future(coro)
+        if _main_loop and _main_loop.is_running():
+            asyncio.run_coroutine_threadsafe(coro, _main_loop)
         else:
-            loop.run_until_complete(coro)
+            asyncio.run(coro)
     except Exception as e:
         logger.error("Kafka publish error: %s", e)
 

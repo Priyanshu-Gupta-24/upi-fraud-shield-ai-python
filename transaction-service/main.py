@@ -39,7 +39,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# ─── CORS — mirrors SecurityConfig.corsConfigurationSource() ────────────────
+# CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:4200"],
@@ -49,11 +49,36 @@ app.add_middleware(
     max_age=3600,
 )
 
-# ─── Routers ─────────────────────────────────────────────────────────────────
+# Routers
 app.include_router(transaction_router)
 
 
-# ─── Exception Handlers — mirrors GlobalExceptionHandler.java ────────────────
+# Swagger Bearer Auth
+from fastapi.openapi.utils import get_openapi
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    openapi_schema = get_openapi(
+        title="UPI Fraud Shield AI — Transaction Service",
+        version="1.0.0",
+        routes=app.routes,
+    )
+    openapi_schema["components"]["securitySchemes"] = {
+        "BearerAuth": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT",
+        }
+    }
+    openapi_schema["security"] = [{"BearerAuth": []}]
+    app.openapi_schema = openapi_schema
+    return app.openapi_schema
+
+app.openapi = custom_openapi
+
+
+# Exception Handlers
 
 @app.exception_handler(ResourceNotFoundException)
 async def handle_not_found(request: Request, exc: ResourceNotFoundException):

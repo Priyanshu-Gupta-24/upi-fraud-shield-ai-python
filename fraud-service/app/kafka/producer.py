@@ -30,7 +30,7 @@ async def start_producer():
     _producer = AIOKafkaProducer(
         bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
         acks="all",
-        retries=3,
+
         value_serializer=lambda v: json.dumps(v, default=_json_default).encode("utf-8"),
         key_serializer=lambda k: k.encode("utf-8") if k else None,
     )

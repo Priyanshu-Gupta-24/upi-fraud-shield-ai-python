@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     # Gemini AI
     GEMINI_API_KEY: str = "your-gemini-api-key-here"
     GEMINI_CHAT_MODEL: str = "gemini-2.5-flash"
-    GEMINI_EMBEDDING_MODEL: str = "models/embedding-001"
+    GEMINI_EMBEDDING_MODEL: str = "models/gemini-embedding-001"
     GEMINI_TEMPERATURE: float = 0.6
 
     # pgvector

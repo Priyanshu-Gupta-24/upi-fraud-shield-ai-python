@@ -1,10 +1,10 @@
 services:
 
-  # ── Infrastructure ─────────────────────────────────────────────────────────
+  # Infrastructure
 
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: upifraudshieldai-postgres
+    container_name: upifraudshieldai-py-postgres
     ports:
       - "5432:5432"
     environment:
@@ -21,23 +21,23 @@ services:
 
   zookeeper:
     image: confluentinc/cp-zookeeper:7.5.0
-    container_name: upifraudshieldai-zookeeper
+    container_name: upifraudshieldai-py-zookeeper
     ports:
-      - "2181:2181"
+      - "2182:2181"
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
 
   kafka:
     image: confluentinc/cp-kafka:7.5.0
-    container_name: upifraudshieldai-kafka
+    container_name: upifraudshieldai-py-kafka
     ports:
       - "9092:9092"
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_LISTENERS: PLAINTEXT_INTERNAL://0.0.0.0:29092,PLAINTEXT_EXTERNAL://0.0.0.0:9092
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT_INTERNAL://upifraudshieldai-kafka:29092,PLAINTEXT_EXTERNAL://localhost:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT_INTERNAL://upifraudshieldai-py-kafka:29092,PLAINTEXT_EXTERNAL://localhost:9092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT_INTERNAL:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -47,25 +47,26 @@ services:
     depends_on:
       - zookeeper
     healthcheck:
-      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list"]
-      interval: 15s
+      test: ["CMD-SHELL", "nc -z localhost 9092 || exit 1"]
+      interval: 10s
       timeout: 10s
-      retries: 5
+      retries: 10
+      start_period: 30s
 
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
-    container_name: upifraudshieldai-kafka-ui
+    container_name: upifraudshieldai-py-kafka-ui
     ports:
       - "8090:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: local
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: upifraudshieldai-kafka:29092
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: upifraudshieldai-py-kafka:29092
     depends_on:
       - kafka
 
   redis:
     image: redis:7.2-alpine
-    container_name: upifraudshieldai-redis
+    container_name: upifraudshieldai-py-redis
     ports:
       - "6379:6379"
     command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
@@ -75,21 +76,21 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── Python Microservices ────────────────────────────────────────────────────
+  # Python Microservices 
 
   user-service:
     build:
       context: ./user-service
       dockerfile: Dockerfile
-    container_name: upifraudshieldai-user-service
+    container_name: upifraudshieldai-py-user-service
     ports:
       - "8081:8081"
     environment:
-      DATABASE_URL: postgresql://user:pass@upifraudshieldai-postgres:5432/upifraudshieldai_db
+      DATABASE_URL: postgresql://user:pass@upifraudshieldai-py-postgres:5432/upifraudshieldai_db
       JWT_SECRET: ${JWT_SECRET}
       JWT_ALGORITHM: HS256
       JWT_EXPIRATION_MS: 86400000
-      KAFKA_BOOTSTRAP_SERVERS: upifraudshieldai-kafka:29092
+      KAFKA_BOOTSTRAP_SERVERS: upifraudshieldai-py-kafka:29092
       KAFKA_TOPIC_USER_EVENTS: user-events
       SERVICE_PORT: 8081
     depends_on:
@@ -108,16 +109,16 @@ services:
     build:
       context: ./transaction-service
       dockerfile: Dockerfile
-    container_name: upifraudshieldai-transaction-service
+    container_name: upifraudshieldai-py-transaction-service
     ports:
       - "8082:8082"
     environment:
-      DATABASE_URL: postgresql+asyncpg://user:pass@upifraudshieldai-postgres:5432/upifraudshieldai_db
+      DATABASE_URL: postgresql+asyncpg://user:pass@upifraudshieldai-py-postgres:5432/upifraudshieldai_db
       JWT_SECRET: ${JWT_SECRET}
       JWT_ALGORITHM: HS256
-      KAFKA_BOOTSTRAP_SERVERS: upifraudshieldai-kafka:29092
+      KAFKA_BOOTSTRAP_SERVERS: upifraudshieldai-py-kafka:29092
       KAFKA_TOPIC_TRANSACTION_CREATED: transaction-created
-      FRAUD_SERVICE_URL: http://upifraudshieldai-fraud-service:8083
+      FRAUD_SERVICE_URL: http://upifraudshieldai-py-fraud-service:8083
       FRAUD_SERVICE_CONNECT_TIMEOUT: 5.0
       FRAUD_SERVICE_READ_TIMEOUT: 300.0
       APP_PORT: 8082
@@ -140,18 +141,18 @@ services:
     build:
       context: ./fraud-service
       dockerfile: Dockerfile
-    container_name: upifraudshieldai-fraud-service
+    container_name: upifraudshieldai-py-fraud-service
     ports:
       - "8083:8083"
     environment:
-      DATABASE_URL: postgresql+asyncpg://user:pass@upifraudshieldai-postgres:5432/upifraudshieldai_db
-      DATABASE_URL_SYNC: postgresql://user:pass@upifraudshieldai-postgres:5432/upifraudshieldai_db
+      DATABASE_URL: postgresql+asyncpg://user:pass@upifraudshieldai-py-postgres:5432/upifraudshieldai_db
+      DATABASE_URL_SYNC: postgresql://user:pass@upifraudshieldai-py-postgres:5432/upifraudshieldai_db
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_CHAT_MODEL: gemini-2.5-flash
-      GEMINI_EMBEDDING_MODEL: models/embedding-001
+      GEMINI_EMBEDDING_MODEL: models/gemini-embedding-001
       GEMINI_TEMPERATURE: 0.6
       PGVECTOR_DIMENSIONS: 768
-      KAFKA_BOOTSTRAP_SERVERS: upifraudshieldai-kafka:29092
+      KAFKA_BOOTSTRAP_SERVERS: upifraudshieldai-py-kafka:29092
       KAFKA_TOPIC_FRAUD_ALERTS: fraud-alerts
       FRAUD_HIGH_AMOUNT_THRESHOLD: 50000
       FRAUD_VELOCITY_5MIN_LIMIT: 3

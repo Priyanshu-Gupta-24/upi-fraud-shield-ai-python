@@ -16,8 +16,6 @@ logger = logging.getLogger(__name__)
 _producer: Optional[AIOKafkaProducer] = None
 
 
-# ─── Event Types ─────────────────────────────────────────────────────────────
-
 class EventType(str, Enum):
     TRANSACTION_CREATED = "TRANSACTION_CREATED"
     TRANSACTION_COMPLETED = "TRANSACTION_COMPLETED"
@@ -26,16 +24,11 @@ class EventType(str, Enum):
     TRANSACTION_FAILED = "TRANSACTION_FAILED"
 
 
-# ─── Producer Lifecycle ───────────────────────────────────────────────────────
-
 async def start_producer():
     global _producer
     _producer = AIOKafkaProducer(
         bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
         acks="all",
-        enable_idempotence=True,
-        max_in_flight_requests_per_connection=1,
-        retries=3,
         value_serializer=lambda v: json.dumps(v, default=_json_default).encode("utf-8"),
         key_serializer=lambda k: k.encode("utf-8") if k else None,
     )
@@ -52,11 +45,8 @@ async def stop_producer():
 
 
 async def _ensure_topic():
-    """Create topic if it doesn't exist — mirrors TopicBuilder in KafkaConfig.java."""
     try:
-        admin = AIOKafkaAdminClient(
-            bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS
-        )
+        admin = AIOKafkaAdminClient(bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS)
         await admin.start()
         existing = await admin.list_topics()
         if settings.KAFKA_TOPIC_TRANSACTION_CREATED not in existing:
@@ -82,7 +72,22 @@ def _json_default(obj):
     raise TypeError(f"Not serializable: {type(obj)}")
 
 
-# ─── Event Publisher ──────────────────────────────────────────────────────────
+def _build_event(txn, event_type: EventType) -> dict:
+    return {
+        "event_type": event_type.value,
+        "transaction_id": txn.id,
+        "transaction_ref": txn.transaction_ref,
+        "user_id": txn.user_id,
+        "sender_vpa": txn.sender_vpa,
+        "receiver_vpa": txn.receiver_vpa,
+        "amount": txn.amount,
+        "status": txn.status.value if txn.status else None,
+        "is_fraud": txn.is_fraud,
+        "fraud_score": txn.fraud_score,
+        "rules_triggered": txn.rules_triggered,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
 
 async def _publish(event: dict, transaction_id: str):
     if not _producer:
@@ -102,29 +107,7 @@ async def _publish(event: dict, transaction_id: str):
             result.offset,
         )
     except Exception as e:
-        logger.error(
-            "Failed to publish event [%s] for txn [%s]: %s",
-            event.get("event_type"),
-            event.get("transaction_ref"),
-            e,
-        )
-
-
-def _build_event(txn, event_type: EventType) -> dict:
-    return {
-        "event_type": event_type.value,
-        "transaction_id": txn.id,
-        "transaction_ref": txn.transaction_ref,
-        "user_id": txn.user_id,
-        "sender_vpa": txn.sender_vpa,
-        "receiver_vpa": txn.receiver_vpa,
-        "amount": txn.amount,
-        "status": txn.status.value if txn.status else None,
-        "is_fraud": txn.is_fraud,
-        "fraud_score": txn.fraud_score,
-        "rules_triggered": txn.rules_triggered,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
+        logger.error("Failed to publish event for txn [%s]: %s", event.get("transaction_ref"), e)
 
 
 async def publish_created(txn):

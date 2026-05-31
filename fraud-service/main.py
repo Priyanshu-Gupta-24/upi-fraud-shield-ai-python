@@ -64,7 +64,7 @@ app.add_middleware(
 app.include_router(fraud_router)
 
 
-# ─── Exception Handlers — mirrors GlobalExceptionHandler.java ─────────────────
+# Exception Handlers
 
 @app.exception_handler(ValueError)
 async def handle_value_error(request: Request, exc: ValueError):

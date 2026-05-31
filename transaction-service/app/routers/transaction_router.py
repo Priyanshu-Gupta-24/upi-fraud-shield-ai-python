@@ -27,6 +27,17 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/transactions", tags=["Transactions"])
 
+@router.get(
+    "/health",
+    summary="Public health check",
+    include_in_schema=True,
+)
+async def health():
+    return {
+        "status": "UP",
+        "service": "transaction-service",
+        "port": "8082",
+    }
 
 @router.post(
     "",
@@ -123,16 +134,3 @@ async def get_by_txn_status(
 ):
     status_enum = TransactionStatus(txn_status.upper())
     return await get_by_status(status_enum, db)
-
-
-@router.get(
-    "/health",
-    summary="Public health check",
-    include_in_schema=True,
-)
-async def health():
-    return {
-        "status": "UP",
-        "service": "transaction-service",
-        "port": "8082",
-    }

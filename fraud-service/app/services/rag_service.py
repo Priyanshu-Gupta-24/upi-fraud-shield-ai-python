@@ -21,6 +21,7 @@ def _get_vector_store():
         embeddings = GoogleGenerativeAIEmbeddings(
             model=settings.GEMINI_EMBEDDING_MODEL,
             google_api_key=settings.GEMINI_API_KEY,
+            task_type="retrieval_query",
         )
         _vector_store = PGVector(
             embeddings=embeddings,

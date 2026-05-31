@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.database import Base, engine
-from app.kafka.producer import stop_producer
+from app.kafka.producer import get_producer,stop_producer
 from app.routers import auth, users
 
 logging.basicConfig(
@@ -21,7 +21,11 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    import asyncio
+    from app.kafka.user_events import set_main_loop
     Base.metadata.create_all(bind=engine)
+    await get_producer()
+    set_main_loop(asyncio.get_event_loop())
     logger.info("User service started on port %s", settings.SERVICE_PORT)
     yield
     await stop_producer()

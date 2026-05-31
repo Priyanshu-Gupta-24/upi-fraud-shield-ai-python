@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 # Public paths — no JWT required (mirrors shouldNotFilter)
 PUBLIC_PATHS = {
     "/api/transactions/health",
+    "/api/transactions/health/",
 }
 
 # Paths that require ADMIN or ANALYST role

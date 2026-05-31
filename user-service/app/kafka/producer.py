@@ -37,7 +37,29 @@ async def get_producer() -> AIOKafkaProducer:
         )
         await _producer.start()
         logger.info("Kafka producer started")
+        await _ensure_topic()
     return _producer
+
+
+async def _ensure_topic():
+    from aiokafka.admin import AIOKafkaAdminClient, NewTopic
+    try:
+        admin = AIOKafkaAdminClient(
+            bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS
+        )
+        await admin.start()
+        existing = await admin.list_topics()
+        if settings.KAFKA_TOPIC_USER_EVENTS not in existing:
+            topic = NewTopic(
+                name=settings.KAFKA_TOPIC_USER_EVENTS,
+                num_partitions=3,
+                replication_factor=1,
+            )
+            await admin.create_topics([topic])
+            logger.info("Created topic: %s", settings.KAFKA_TOPIC_USER_EVENTS)
+        await admin.close()
+    except Exception as e:
+        logger.warning("Could not create topic: %s", e)
 
 
 async def stop_producer():

@@ -244,6 +244,7 @@ def ingest_knowledge_base():
         embeddings = GoogleGenerativeAIEmbeddings(
             model=settings.GEMINI_EMBEDDING_MODEL,
             google_api_key=settings.GEMINI_API_KEY,
+            task_type="retrieval_document",
         )
 
         store = PGVector(
@@ -259,7 +260,7 @@ def ingest_knowledge_base():
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=1600,  # ~400 tokens at ~4 chars/token
             chunk_overlap=350,
-            min_chunk_size=200,
+
             separators=[". ", " ", ","],
         )
         chunks = splitter.split_documents(docs)
